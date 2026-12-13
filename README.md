@@ -16,17 +16,20 @@ Built by meganmywu for HL7 **Break the Code** (Fall 2026), starting from the cou
 
 ## 📸 Screenshots
 
-<p>
-  <img src="docs/screenshots/summary.png" alt="Summary for Robert James Miller: allergies card in rose with a high-risk sulfa allergy, then medications with on/off switches, and a bar reading 41 items selected, Create link" width="360">
-  &nbsp;
-  <img src="docs/screenshots/qr-pass.png" alt="Front-desk pass: Robert James Miller, born 12 Apr 1958, a large QR code, 'Show this to the front desk', with Copy link, Open link and Done buttons" width="300">
-</p>
+Taken on an iPhone with the synthetic sandbox patient Robert James Miller.
 
-*Left: the patient chooses what to share. Right: the QR pass to show at the front desk.*
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/home.png" alt="Home screen: 'Skip the clipboard', with a short explanation and a Sign in button" width="190"><br><sub>1. Home</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/sign-in.png" alt="Sign-in page: step 1 choose your clinic (SMART Health IT sandbox), step 2 continue to your patient portal" width="190"><br><sub>2. Choose clinic, sign in</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/summary.png" alt="Summary: a rose allergies card with a high-risk sulfa allergy, medications with on/off switches, and a bar reading 41 items selected, Create link" width="190"><br><sub>3. Choose what to share</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/qr-pass.png" alt="Front-desk pass: name, birth date, a large QR code, 'Show this to the front desk', and Copy link, Open link, Done buttons" width="190"><br><sub>4. Show at the front desk</sub></td>
+  </tr>
+</table>
 
 <img src="docs/screenshots/clinic-view.png" alt="What the clinic sees in the SMART Health Link viewer: the International Patient Summary with tables for allergies, medications, active problems, immunizations and laboratory results" width="760">
 
-*What the clinic sees after scanning: the International Patient Summary in the SMART Health Link viewer, containing only the items the patient left on.*
+*5. What the clinic sees after scanning: the International Patient Summary in the SMART Health Link viewer, containing only the items the patient left on.*
 
 ## 🚀 Launch instructions (for reviewers)
 
