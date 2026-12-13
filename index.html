@@ -2,91 +2,123 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My Health Summary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.58.0/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    h3 { font-size: 0.95rem; margin: 0.6rem 0 0.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    .notice { border-left: 4px solid #b26b00; background: #fff6e5; padding: 0.4rem 0.7rem; margin: 0.3rem 0; }
-    .items { list-style: none; padding-left: 0; margin: 0.2rem 0 0; }
-    .items li { margin: 0.25rem 0; }
-    .items label { display: flex; gap: 0.5rem; align-items: flex-start; }
-    .items input { margin-top: 0.3rem; }
-    .detail { color: #444; font-size: 0.9rem; }
-    .high-risk { color: #8a1f1f; font-weight: 600; }
-    .section-tools { font-size: 0.85rem; }
-    .section-tools button { font-size: 0.85rem; padding: 0.1rem 0.5rem; }
-    details { margin-top: 0.4rem; }
-    #qr { display: none; margin-top: 0.75rem; }
-  </style>
 </head>
 <body>
-  <main>
-    <h1>My summary</h1>
+  <header class="topbar">
+    <a class="brand" href="./"><i class="ti ti-heartbeat" aria-hidden="true"></i>My Health Summary</a>
+    <a href="./" id="sign-out" class="link-btn" hidden><i class="ti ti-logout" aria-hidden="true"></i>Sign out</a>
+  </header>
 
+  <main class="page" id="page">
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, lets you choose what to share, then makes a SMART Health Link you can show at a clinic.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
+      <h1>Skip the clipboard</h1>
+      <p class="lead">Bring your health record to a walk-in clinic or a new doctor. Choose what to share, then show a QR code at the front desk.</p>
+      <div class="card">
+        <p>Sign in with your clinic’s patient portal. This app reads your allergies, medications, conditions, immunizations and recent results, and nothing leaves your phone until you create a link.</p>
+        <div class="btn-row">
+          <a class="btn" href="./launch.html"><i class="ti ti-login" aria-hidden="true"></i>Sign in</a>
+        </div>
+      </div>
+      <p class="footer-links"><a href="./health.html">Health check</a></p>
     </section>
 
+    <p id="loading" class="lead" hidden>Loading your record…</p>
+
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
-      <p class="muted">Tick the items you want to share. Current items are ticked for you. Past items are listed under “Past” and are not shared unless you tick them.</p>
+      <div class="card profile">
+        <div class="initials" id="initials" aria-hidden="true"></div>
+        <div>
+          <div class="profile-name" id="patient-name"></div>
+          <div class="small" id="patient-meta"></div>
+        </div>
+      </div>
+      <p class="lead" style="margin-top: 1rem">Choose what the clinic sees. Current items and results from the last 12 months are switched on for you. Older items stay private unless you switch them on.</p>
 
       <div id="sections"></div>
 
-      <section>
-        <h2>Share with a clinic</h2>
-        <p id="share-count" class="muted"></p>
-        <p class="muted">Creates a SMART Health Link for only the items you ticked. The summary is encrypted, then hosted on the public SHL demo server so it can be scanned right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+      <section class="card share" id="share-card" aria-labelledby="share-title">
+        <div class="card-head">
+          <span class="icon-chip"><i class="ti ti-qrcode" aria-hidden="true"></i></span>
+          <h2 id="share-title">Share with a clinic</h2>
+        </div>
+        <p class="small" id="share-help">Only the items you switch on go into the link. Your summary is encrypted before it is uploaded to the public SMART Health Link demo server.</p>
+        <p class="small" id="share-status" role="status"></p>
+        <div class="btn-row" id="share-actions" hidden>
+          <button class="btn on-dark" id="show-pass" type="button"><i class="ti ti-qrcode" aria-hidden="true"></i>Show at front desk</button>
+          <button class="btn ghost-on-dark" id="copy-link" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy link</button>
+        </div>
       </section>
-
-      <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
 
-    <p id="error" class="error" hidden></p>
+    <div id="error" class="card" hidden>
+      <div class="notice" style="margin: 0"><i class="ti ti-info-circle" aria-hidden="true"></i><span id="error-text"></span></div>
+      <div class="btn-row"><a class="btn secondary" href="./launch.html">Sign in again</a></div>
+    </div>
   </main>
+
+  <div class="share-bar" id="share-bar" hidden>
+    <div class="share-bar-inner">
+      <span><strong id="share-count">0</strong> <span id="share-count-label">items selected</span></span>
+      <button class="btn" id="share" type="button">Create link</button>
+    </div>
+  </div>
+
+  <div class="pass" id="pass" role="dialog" aria-modal="true" aria-labelledby="pass-name" hidden>
+    <div class="pass-card">
+      <div class="initials" id="pass-initials" aria-hidden="true"></div>
+      <div class="pass-name" id="pass-name"></div>
+      <div class="small" id="pass-born"></div>
+      <div class="pass-qr" id="pass-qr" aria-label="QR code for your SMART Health Link"></div>
+      <div class="pass-hint">Show this to the front desk</div>
+      <div class="small" id="pass-meta"></div>
+    </div>
+    <button class="btn on-dark" id="close-pass" type="button">Done</button>
+  </div>
+
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var shareLink = null;   // { url, items, made } for the link currently shown
+    var lastFocus = null;
 
     // One entry per IPS section. "label" is what the patient sees.
     // "required" marks the three sections the IPS always includes.
     var SECTIONS = [
-      { key: "allergies", type: "AllergyIntolerance", label: "Allergies", noun: "allergy", required: true,
-        ipsTitle: "Allergies and intolerances", loinc: "48765-2" },
-      { key: "medications", type: "MedicationRequest", label: "Medications", noun: "medication", required: true,
-        ipsTitle: "Medications", loinc: "10160-0" },
-      { key: "problems", type: "Condition", label: "Health conditions", noun: "health condition", required: true,
-        ipsTitle: "Problems", loinc: "11450-4" },
-      { key: "immunizations", type: "Immunization", label: "Immunizations", noun: "immunization", required: false,
-        ipsTitle: "Immunizations", loinc: "11369-6" },
-      { key: "results", type: "Observation", label: "Recent results", noun: "result", required: false,
-        ipsTitle: "Results", loinc: "30954-2" }
+      { key: "allergies", type: "AllergyIntolerance", label: "Allergies", noun: "allergy", icon: "ti-alert-triangle",
+        required: true, ipsTitle: "Allergies and intolerances", loinc: "48765-2" },
+      { key: "medications", type: "MedicationRequest", label: "Medications", noun: "medication", icon: "ti-pill",
+        required: true, ipsTitle: "Medications", loinc: "10160-0" },
+      { key: "problems", type: "Condition", label: "Health conditions", noun: "health condition", icon: "ti-heartbeat",
+        required: true, ipsTitle: "Problems", loinc: "11450-4" },
+      { key: "immunizations", type: "Immunization", label: "Immunizations", noun: "immunization", icon: "ti-vaccine",
+        required: false, ipsTitle: "Immunizations", loinc: "11369-6" },
+      { key: "results", type: "Observation", label: "Recent results", noun: "result", icon: "ti-activity",
+        required: false, ipsTitle: "Results", loinc: "30954-2" }
     ];
+    var FOLD_AFTER = 5;   // long lists show this many rows, then "Show all"
+
+    if (cameBackFromAuth || sessionStorage.getItem("SMART_KEY")) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").hidden = false;
+    }
 
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
       .catch(function (error) {
+        document.getElementById("loading").hidden = true;
         if (cameBackFromAuth) showError(error);
+        else document.getElementById("signed-out").hidden = false;
       });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
@@ -96,8 +128,29 @@
     });
 
     document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
+      var button = this;
+      button.disabled = true;
+      createHealthLink(summary)
+        .catch(function (error) {
+          setShareStatus("Couldn’t create the link: " + (error.message || String(error)) + " Try again.");
+        })
+        .then(function () { button.disabled = false; });
+    });
+
+    document.getElementById("show-pass").addEventListener("click", openPass);
+    document.getElementById("close-pass").addEventListener("click", closePass);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !document.getElementById("pass").hidden) closePass();
+    });
+
+    document.getElementById("copy-link").addEventListener("click", function () {
+      if (!shareLink) return;
+      var button = this;
+      navigator.clipboard.writeText(shareLink.url).then(function () {
+        button.lastChild.textContent = "Link copied";
+        setTimeout(function () { button.lastChild.textContent = "Copy link"; }, 2000);
+      }, function () {
+        window.prompt("Copy this link:", shareLink.url);
       });
     });
 
@@ -161,11 +214,36 @@
         problems: conditionItem,
         immunizations: immunizationItem
       };
-      if (key === "results") return resultItems(resources);
-      return resources
-        .map(builders[key])
-        .filter(Boolean)
-        .sort(function (a, b) { return (b.sortDate || "").localeCompare(a.sortDate || ""); });
+      var items = key === "results"
+        ? resultItems(resources)
+        : resources.map(builders[key]).filter(Boolean);
+      items.sort(function (a, b) { return (b.sortDate || "").localeCompare(a.sortDate || ""); });
+      return groupRepeats(key, items);
+    }
+
+    // Repeats of the same thing (12 flu shots, a medication prescribed 4 times)
+    // become one row. Switching that row shares every record in it.
+    function groupRepeats(key, items) {
+      var byName = {};
+      var grouped = [];
+      items.forEach(function (item) {
+        var id = item.group + "|" + item.title.toLowerCase();
+        if (!byName[id]) {
+          byName[id] = item;
+          item.resources = [item.resource];
+          grouped.push(item);
+        } else {
+          byName[id].resources.push(item.resource);
+        }
+      });
+      grouped.forEach(function (item) {
+        var n = item.resources.length;
+        if (n > 1) {
+          var unit = key === "immunizations" ? "doses" : "records";
+          item.detail = n + " " + unit + " · latest " + (formatDate(item.sortDate) || "date not recorded");
+        }
+      });
+      return grouped;
     }
 
     function allergyItem(r) {
@@ -175,12 +253,13 @@
       var refuted = verification === "refuted";
       var past = refuted || clinical === "inactive" || clinical === "resolved";
       var details = [];
-      if (r.category && r.category.length) details.push(r.category.join(", "));
+      var kinds = { medication: "Drug allergy", food: "Food allergy", environment: "Environmental allergy", biologic: "Biologic allergy" };
+      if (r.category && r.category.length) details.push(kinds[r.category[0]] || capitalize(r.category[0]));
       var reactions = (r.reaction || []).map(function (reaction) {
         var what = (reaction.manifestation || []).map(codeText).filter(Boolean).join(", ");
-        return what + (reaction.severity ? " (" + reaction.severity + ")" : "");
+        return what + (reaction.severity ? " · " + reaction.severity : "");
       }).filter(Boolean);
-      details.push(reactions.length ? "reaction: " + reactions.join("; ") : "reaction not recorded");
+      details.push(reactions.length ? "Reaction: " + reactions.join("; ") : "Reaction not recorded");
       if (refuted) details.push("marked as not an allergy");
       else if (past) details.push("no longer active");
       return {
@@ -197,18 +276,19 @@
     function medicationItem(r) {
       if (r.status === "entered-in-error") return null;
       var current = r.status === "active" || r.status === "on-hold";
-      var date = shortDate(r.authoredOn);
-      var detail = current
-        ? (r.status === "on-hold" ? "on hold" : "current") + (date ? " · prescribed " + date : "")
-        : (r.status || "status not recorded") + (date ? " · prescribed " + date : "");
+      var date = formatDate(r.authoredOn);
       var dose = r.dosageInstruction && r.dosageInstruction[0] && r.dosageInstruction[0].text;
-      if (dose) detail += " · " + dose;
+      var parts = [];
+      if (dose) parts.push(dose);
+      if (r.status === "on-hold") parts.push("on hold");
+      if (!current) parts.push(r.status || "status not recorded");
+      parts.push(date ? "prescribed " + date : "date not recorded");
       return {
         resource: r,
         group: current ? "current" : "past",
         checked: current,
         title: medicationName(r),
-        detail: detail,
+        detail: capitalize(parts.join(" · ")),
         sortDate: r.authoredOn || ""
       };
     }
@@ -219,16 +299,16 @@
       var clinical = statusCode(r.clinicalStatus);
       var current = ["active", "recurrence", "relapse"].indexOf(clinical) !== -1
         || (!clinical && !r.abatementDateTime);
-      var since = shortDate(r.onsetDateTime);
-      var ended = shortDate(r.abatementDateTime);
+      var since = formatDate(r.onsetDateTime);
+      var ended = formatDate(r.abatementDateTime);
       var detail = current
-        ? (since ? "since " + since : "start date not recorded")
-        : (clinical || "resolved") + (ended ? " " + ended : "");
+        ? (since ? "Since " + since : "Start date not recorded")
+        : capitalize(clinical || "resolved") + (ended ? " " + ended : "");
       return {
         resource: r,
         group: current ? "current" : "past",
         checked: current,
-        title: codeText(r.code) || "Unnamed condition",
+        title: tidyName(codeText(r.code)) || "Unnamed condition",
         detail: detail,
         sortDate: r.onsetDateTime || r.recordedDate || ""
       };
@@ -236,21 +316,25 @@
 
     function immunizationItem(r) {
       if (r.status === "entered-in-error" || r.status === "not-done") return null;
-      var date = shortDate(r.occurrenceDateTime);
+      var date = formatDate(r.occurrenceDateTime);
       return {
         resource: r,
         group: "current",
         checked: true,
         title: codeText(r.vaccineCode) || "Unnamed vaccine",
-        detail: date ? "given " + date : "date not recorded",
+        detail: date ? "Given " + date : "Date not recorded",
         sortDate: r.occurrenceDateTime || ""
       };
     }
 
     // Keep only the most recent reading of each test (the list is already
-    // newest first). Vital signs and lab results are ticked; other kinds,
-    // such as social-needs surveys, are listed under "Past and other" unticked.
+    // newest first). Vital signs and lab results from the last 12 months are
+    // switched on. Older ones, and other kinds such as social-needs surveys,
+    // are listed under "Older and other results", switched off.
     function resultItems(resources) {
+      var cutoff = new Date();
+      cutoff.setFullYear(cutoff.getFullYear() - 1);
+      var cutoffText = cutoff.toISOString().slice(0, 10);
       var seen = {};
       var items = [];
       resources.forEach(function (r) {
@@ -259,15 +343,18 @@
         if (seen[name]) return;
         seen[name] = true;
         var value = observationValue(r);
-        var date = shortDate(r.effectiveDateTime || r.issued);
+        var date = formatDate(r.effectiveDateTime || r.issued);
         var category = ((r.category || []).map(statusCode)[0]) || "";
         var routine = category === "vital-signs" || category === "laboratory";
+        var recent = String(r.effectiveDateTime || r.issued || "").slice(0, 10) >= cutoffText;
+        var current = routine && recent;
+        var detail = [value || "No value recorded", date || "date not recorded"].join(" · ");
         items.push({
           resource: r,
-          group: routine ? "current" : "past",
-          checked: routine,
-          title: name + (value ? ": " + value : ""),
-          detail: (date ? "measured " + date : "date not recorded") + (value ? "" : " · no value recorded"),
+          group: current ? "current" : "past",
+          checked: current,
+          title: shortTestName(name),
+          detail: detail,
           sortDate: r.effectiveDateTime || ""
         });
       });
@@ -299,18 +386,43 @@
       return match && match.valueQuantity;
     }
 
+    // Lab names come in their full laboratory form, e.g.
+    // "Platelets [#/volume] in Blood by Automated count". Show "Platelets".
+    // The shared summary keeps the original, full names.
+    function shortTestName(name) {
+      var short = name
+        .replace(/\s*\[[^\]]*\]/g, "")
+        .replace(/\s+by\s+(automated count|calculation|manual count|westergren method|culture|pulse oximetry)\b.*$/i, "")
+        .replace(/\s+in\s+(serum or plasma|serum|plasma|arterial blood|blood|urine)\b.*$/i, "")
+        .replace(/\s+of\s+blood$/i, "")
+        .trim();
+      return short || name;
+    }
+
+    // Drop the "(disorder)" / "(finding)" tags that clinical codes carry.
+    function tidyName(name) {
+      return String(name || "").replace(/\s*\((disorder|finding|situation)\)\s*$/i, "").trim();
+    }
+
     // ---------- Showing the record ----------
 
     function showSummary(data) {
+      document.getElementById("loading").hidden = true;
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
+      document.getElementById("sign-out").hidden = false;
+      document.getElementById("share-bar").hidden = false;
+      document.getElementById("page").classList.add("has-bar");
+
       var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
+      var name = formatName(patient);
+      document.getElementById("patient-name").textContent = name;
+      document.getElementById("initials").textContent = initials(patient);
+      var meta = [];
+      meta.push(patient.birthDate ? "Born " + formatDate(patient.birthDate) : "Birth date not recorded");
+      if (patient.birthDate) meta.push(formatAge(patient.birthDate));
+      meta.push(patient.gender ? capitalize(patient.gender) : "Sex not recorded");
+      document.getElementById("patient-meta").textContent = meta.join(" · ");
 
       var holder = document.getElementById("sections");
       holder.textContent = "";
@@ -321,99 +433,165 @@
     }
 
     function renderSection(def, state) {
-      var wrap = document.createElement("section");
+      var card = document.createElement("section");
+      card.className = "card" + (def.key === "allergies" ? " rose" : "");
+      var headingId = "h-" + def.key;
+      card.setAttribute("aria-labelledby", headingId);
+
+      var head = document.createElement("div");
+      head.className = "card-head";
+      head.innerHTML = '<span class="icon-chip"><i class="ti ' + def.icon + '" aria-hidden="true"></i></span>';
       var heading = document.createElement("h2");
+      heading.id = headingId;
       heading.textContent = def.label;
-      wrap.appendChild(heading);
+      head.appendChild(heading);
+      card.appendChild(head);
 
       // Missing data is never shown as "none".
+      var message = null;
       if (state.status === "not-granted") {
-        wrap.appendChild(notice("This app was not given permission to read your " + def.label.toLowerCase() + ". That does not mean you have none. Tell the clinic about any you know of."));
-        return wrap;
+        message = "This app wasn’t given permission to read your " + def.label.toLowerCase() + ". That doesn’t mean you have none. Tell the clinic about any you know of.";
+      } else if (state.status === "error") {
+        message = "Your " + def.label.toLowerCase() + " couldn’t be loaded right now. That doesn’t mean you have none. Tell the clinic about any you know of.";
+      } else if (!state.items.length) {
+        message = "No " + def.noun + " records were found in your health record. This doesn’t confirm you have none. Tell the clinic about any you know of.";
       }
-      if (state.status === "error") {
-        wrap.appendChild(notice("We couldn’t retrieve your " + def.label.toLowerCase() + " right now. That does not mean you have none. Tell the clinic about any you know of."));
-        return wrap;
+      if (message) {
+        card.appendChild(notice(message));
+        return card;
       }
-      if (!state.items.length) {
-        wrap.appendChild(notice("No " + def.noun + " records were found in your health record. This does not confirm you have none. Tell the clinic about any you know of."));
-        return wrap;
-      }
+
+      // Section switch: on = share everything in this section.
+      var count = document.createElement("span");
+      count.className = "count";
+      head.appendChild(count);
+      var master = document.createElement("input");
+      master.type = "checkbox";
+      master.className = "switch";
+      master.setAttribute("role", "switch");
+      master.setAttribute("aria-label", "Share all " + def.label.toLowerCase());
+      master.addEventListener("change", function () {
+        var turnOn = !state.items.every(function (item) { return item.checked; });
+        setAll(state, turnOn);
+      });
+      head.appendChild(master);
+      state.ui = { count: count, master: master };
 
       var current = state.items.filter(function (item) { return item.group === "current"; });
       var past = state.items.filter(function (item) { return item.group === "past"; });
 
-      var tools = document.createElement("p");
-      tools.className = "section-tools";
-      tools.appendChild(toolButton("Tick all", function () { setAll(state, true); }));
-      tools.appendChild(document.createTextNode(" "));
-      tools.appendChild(toolButton("Untick all", function () { setAll(state, false); }));
-      wrap.appendChild(tools);
-
+      var actions = document.createElement("div");
+      actions.className = "card-actions";
       if (current.length) {
-        wrap.appendChild(itemList(current));
+        appendFoldedList(card, current, def, actions);
       } else {
         var none = document.createElement("p");
-        none.className = "muted";
-        none.textContent = "No current " + def.noun + " records were found. Earlier ones are listed below.";
-        wrap.appendChild(none);
+        none.className = "small";
+        none.style.margin = "0.6rem 0 0";
+        none.textContent = def.key === "results"
+          ? "No results from the last 12 months were found."
+          : "No current " + def.noun + " records were found.";
+        card.appendChild(none);
       }
 
       if (past.length) {
-        var details = document.createElement("details");
-        var label = document.createElement("summary");
-        label.textContent = (def.key === "results" ? "Other results" : "Past") + " (" + past.length + ")";
-        details.appendChild(label);
-        details.appendChild(itemList(past));
-        wrap.appendChild(details);
+        var pastWrap = document.createElement("div");
+        pastWrap.hidden = true;
+        var label = document.createElement("p");
+        label.className = "past-label";
+        label.textContent = def.key === "results" ? "Older and other results" : "Past";
+        pastWrap.appendChild(label);
+        pastWrap.appendChild(rowList(past, def));
+        var toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "link-btn";
+        var word = def.key === "results" ? "older results" : "past";
+        toggle.textContent = "Show " + word + " (" + past.length + ")";
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.addEventListener("click", function () {
+          pastWrap.hidden = !pastWrap.hidden;
+          toggle.setAttribute("aria-expanded", String(!pastWrap.hidden));
+          toggle.textContent = (pastWrap.hidden ? "Show " : "Hide ") + word + " (" + past.length + ")";
+        });
+        card.appendChild(pastWrap);
+        actions.appendChild(toggle);
       }
-      return wrap;
+      if (actions.children.length) card.appendChild(actions);
+
+      refreshSection(state);
+      return card;
     }
 
-    function itemList(items) {
+    // Long lists show the first few rows, then a "Show all" button.
+    function appendFoldedList(card, items, def, actions) {
+      var list = rowList(items, def);
+      card.appendChild(list);
+      if (items.length <= FOLD_AFTER) return;
+      var extra = Array.prototype.slice.call(list.children, FOLD_AFTER);
+      extra.forEach(function (li) { li.hidden = true; });
+      var more = document.createElement("button");
+      more.type = "button";
+      more.className = "link-btn";
+      more.textContent = "Show all " + items.length;
+      more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", function () {
+        var opening = extra[0].hidden;
+        extra.forEach(function (li) { li.hidden = !opening; });
+        more.textContent = opening ? "Show fewer" : "Show all " + items.length;
+        more.setAttribute("aria-expanded", String(opening));
+      });
+      actions.appendChild(more);
+    }
+
+    function rowList(items, def) {
       var list = document.createElement("ul");
-      list.className = "items";
+      list.className = "rows";
       items.forEach(function (item) {
         var li = document.createElement("li");
-        var label = document.createElement("label");
-        var box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = item.checked;
-        box.addEventListener("change", function () {
-          item.checked = box.checked;
-          selectionChanged();
-        });
-        item.box = box;
+        var row = document.createElement("label");
+        row.className = "row";
+
         var text = document.createElement("span");
+        text.className = "row-text";
+        var top = document.createElement("span");
+        top.className = "row-head";
         var title = document.createElement("span");
+        title.className = "row-title";
         title.textContent = item.title;
-        text.appendChild(title);
+        top.appendChild(title);
         if (item.flag) {
-          var flag = document.createElement("span");
-          flag.className = "high-risk";
-          flag.textContent = " · " + item.flag;
-          text.appendChild(flag);
+          var badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = item.flag;
+          top.appendChild(badge);
         }
+        text.appendChild(top);
         if (item.detail) {
-          var detail = document.createElement("div");
-          detail.className = "detail";
+          var detail = document.createElement("span");
+          detail.className = "row-detail";
+          detail.style.display = "block";
           detail.textContent = item.detail;
           text.appendChild(detail);
         }
-        label.appendChild(box);
-        label.appendChild(text);
-        li.appendChild(label);
+
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "switch";
+        box.setAttribute("role", "switch");
+        box.checked = item.checked;
+        box.addEventListener("change", function () {
+          item.checked = box.checked;
+          refreshSection(summary.sections[def.key]);
+          selectionChanged();
+        });
+        item.box = box;
+
+        row.appendChild(text);
+        row.appendChild(box);
+        li.appendChild(row);
         list.appendChild(li);
       });
       return list;
-    }
-
-    function toolButton(text, onClick) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = text;
-      button.addEventListener("click", onClick);
-      return button;
     }
 
     function setAll(state, value) {
@@ -421,13 +599,28 @@
         item.checked = value;
         if (item.box) item.box.checked = value;
       });
+      refreshSection(state);
       selectionChanged();
+    }
+
+    // Keep a section's "3 of 5" count and its section switch in step.
+    function refreshSection(state) {
+      if (!state || !state.ui) return;
+      var on = selectedItems(state).length;
+      var total = state.items.length;
+      state.ui.count.textContent = on + " of " + total;
+      state.ui.count.setAttribute("aria-label", on + " of " + total + " shared");
+      state.ui.master.checked = on === total;
+      state.ui.master.indeterminate = on > 0 && on < total;
     }
 
     function notice(text) {
       var p = document.createElement("p");
       p.className = "notice";
-      p.textContent = text;
+      p.innerHTML = '<i class="ti ti-info-circle" aria-hidden="true"></i>';
+      var span = document.createElement("span");
+      span.textContent = text;
+      p.appendChild(span);
       return p;
     }
 
@@ -435,21 +628,30 @@
       return state.items.filter(function (item) { return item.checked; });
     }
 
-    function updateShareCount() {
+    function selectedCount() {
       var total = 0;
       SECTIONS.forEach(function (def) { total += selectedItems(summary.sections[def.key]).length; });
-      document.getElementById("share-count").textContent = "You have ticked " + total + " item" + (total === 1 ? "" : "s") + " to share.";
+      return total;
     }
 
-    // A link made earlier holds the earlier choices, so hide it when they change.
+    function updateShareCount() {
+      var total = selectedCount();
+      document.getElementById("share-count").textContent = total;
+      document.getElementById("share-count-label").textContent = total === 1 ? "item selected" : "items selected";
+    }
+
+    // A link made earlier holds the earlier choices, so retire it when they change.
     function selectionChanged() {
       updateShareCount();
-      var qr = document.getElementById("qr");
-      if (qr.style.display === "block") {
-        qr.style.display = "none";
-        document.getElementById("share-link").hidden = true;
-        document.getElementById("share-status").textContent = "Your choices changed. Create a new link to share them.";
+      if (shareLink) {
+        shareLink = null;
+        document.getElementById("share-actions").hidden = true;
+        setShareStatus("Your selection changed. Create a new link to share it.");
       }
+    }
+
+    function setShareStatus(text) {
+      document.getElementById("share-status").textContent = text;
     }
 
     // ---------- SMART Health Link ----------
@@ -458,8 +660,7 @@
     // then put that short manifest URL in the link. Spec:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
-      var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      setShareStatus("Encrypting your summary…");
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -468,13 +669,13 @@
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(keyBytes);
 
-      status.textContent = "Hosting the encrypted file…";
+      setShareStatus("Uploading the encrypted file…");
       var created = await fetch("https://api.vaxx.link/api/shl", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}"
       });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      if (!created.ok) throw new Error("The link server answered " + created.status + ".");
       var shl = await created.json();
       var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
         method: "POST",
@@ -484,7 +685,7 @@
         },
         body: token
       });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+      if (!uploaded.ok) throw new Error("The upload was refused (" + uploaded.status + ").");
 
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
@@ -492,30 +693,53 @@
         label: "International Patient Summary"
       };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
-      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+      shareLink = {
+        url: "https://viewer.tcpdev.org/shlink.html#" + shlink,
+        items: selectedCount(),
+        made: new Date()
+      };
 
-      var box = document.getElementById("share-link");
-      box.hidden = false;
-      box.value = viewer;
-      await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
+      document.getElementById("share-actions").hidden = false;
+      setShareStatus("Link ready with " + shareLink.items + " items.");
+      openPass();
     }
 
-    function drawQr(text) {
-      var holder = document.getElementById("qr");
-      holder.style.display = "block";
+    function openPass() {
+      if (!shareLink) return;
+      var patient = summary.patient;
+      document.getElementById("pass-initials").textContent = initials(patient);
+      document.getElementById("pass-name").textContent = formatName(patient);
+      document.getElementById("pass-born").textContent = patient.birthDate ? "Born " + formatDate(patient.birthDate) : "";
+      document.getElementById("pass-meta").textContent = shareLink.items + " items · made "
+        + shareLink.made.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+      var holder = document.getElementById("pass-qr");
       holder.textContent = "";
+      var size = Math.max(180, Math.min(300, window.innerWidth - 120));
       new QRCode(holder, {
-        text: text,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.L
+        text: shareLink.url,
+        width: size,
+        height: size,
+        colorDark: "#2B2836",
+        colorLight: "#FFFFFF",
+        correctLevel: QRCode.CorrectLevel.M
       });
+
+      lastFocus = document.activeElement;
+      document.getElementById("pass").hidden = false;
+      document.body.style.overflow = "hidden";
+      document.getElementById("close-pass").focus();
     }
 
-    // Builds the IPS document from the ticked items only. A section with no
-    // entries says why, using the FHIR list-empty-reason codes, so a receiving
-    // clinician can tell "patient chose not to share" from "nothing found".
+    function closePass() {
+      document.getElementById("pass").hidden = true;
+      document.body.style.overflow = "";
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    // Builds the IPS document from the switched-on items only. A section with
+    // no entries says why, using the FHIR list-empty-reason codes, so a
+    // receiving clinician can tell "patient chose not to share" from "nothing found".
     function ipsBundle(data) {
       var patientEntry = entry(data.patient);
       var entries = [patientEntry];
@@ -523,7 +747,10 @@
 
       SECTIONS.forEach(function (def) {
         var state = data.sections[def.key];
-        var chosen = selectedItems(state).map(function (item) { return entry(item.resource); });
+        var chosen = [];
+        selectedItems(state).forEach(function (item) {
+          item.resources.forEach(function (resource) { chosen.push(entry(resource)); });
+        });
         entries = entries.concat(chosen);
         var emptyReason = null;
         if (!chosen.length) {
@@ -548,7 +775,7 @@
         subject: { reference: patientEntry.fullUrl },
         date: new Date().toISOString(),
         title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
+        author: [{ display: "My Health Summary (SMART Patient App)" }],
         section: sections
       };
       entries.unshift(entry(composition));
@@ -622,8 +849,21 @@
       return String(Math.round(n * 10) / 10);
     }
 
-    function shortDate(value) {
-      return value ? String(value).slice(0, 10) : "";
+    // "2026-12-03" or "2026-12-03T09:00:00Z" -> "3 Dec 2026", read as a calendar
+    // date so time zones never shift it to the day before.
+    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function formatDate(value) {
+      if (!value) return "";
+      var m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(String(value));
+      if (!m) return String(value);
+      if (!m[2]) return m[1];
+      if (!m[3]) return MONTHS[Number(m[2]) - 1] + " " + m[1];
+      return Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + " " + m[1];
+    }
+
+    function capitalize(text) {
+      text = String(text || "");
+      return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
     function formatName(patient) {
@@ -635,6 +875,15 @@
       return (given + " " + (name.family || "")).trim() || "Name not recorded";
     }
 
+    function initials(patient) {
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0] || {};
+      var first = (name.given && name.given[0]) || "";
+      var last = name.family || "";
+      var letters = (first.charAt(0) + last.charAt(0)).toUpperCase();
+      return letters || "?";
+    }
+
     function formatAge(birthDate) {
       if (!birthDate) return "age not recorded";
       var parts = birthDate.split("-");
@@ -644,7 +893,7 @@
       var today = new Date();
       var age = today.getFullYear() - year;
       if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
+      return age + " years old";
     }
 
     function base64url(value) {
@@ -655,9 +904,9 @@
     }
 
     function showError(error) {
-      var node = document.getElementById("error");
-      node.hidden = false;
-      node.textContent = (error && error.message) || String(error);
+      document.getElementById("error").hidden = false;
+      document.getElementById("error-text").textContent =
+        "Sign-in didn’t finish: " + ((error && error.message) || String(error));
     }
   </script>
 </body>
