@@ -68,7 +68,7 @@
 
   <div class="share-bar" id="share-bar" hidden>
     <div class="share-bar-inner">
-      <span><strong id="share-count">0</strong> <span id="share-count-label">items selected</span></span>
+      <span id="bar-text"><strong id="share-count">0</strong> <span id="share-count-label">items selected</span></span>
       <button class="btn" id="share" type="button">Create link</button>
     </div>
   </div>
@@ -132,7 +132,13 @@
       location.href = "./";
     });
 
+    // The bar's button creates a link, or shows the QR again when the link
+    // already matches what is switched on.
     document.getElementById("share").addEventListener("click", function () {
+      if (shareLink) {
+        openPass();
+        return;
+      }
       var button = this;
       button.disabled = true;
       createHealthLink(summary)
@@ -641,20 +647,38 @@
       return total;
     }
 
+    // The bottom bar always says which state the patient is in:
+    //   no link yet (or choices changed) -> "N items selected" + Create link
+    //   link matches the current choices -> "Link ready, N items" + Show QR
     function updateShareCount() {
       var total = selectedCount();
-      document.getElementById("share-count").textContent = total;
-      document.getElementById("share-count-label").textContent = total === 1 ? "item selected" : "items selected";
+      var text = document.getElementById("bar-text");
+      var button = document.getElementById("share");
+      text.textContent = "";
+      if (shareLink) {
+        text.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true" style="color: var(--accent-strong)"></i> ';
+        var strong = document.createElement("strong");
+        strong.textContent = "Link ready";
+        text.appendChild(strong);
+        text.appendChild(document.createTextNode(" · " + shareLink.items + (shareLink.items === 1 ? " item" : " items")));
+        button.innerHTML = '<i class="ti ti-qrcode" aria-hidden="true"></i>Show QR';
+      } else {
+        var count = document.createElement("strong");
+        count.textContent = total;
+        text.appendChild(count);
+        text.appendChild(document.createTextNode(total === 1 ? " item selected" : " items selected"));
+        button.textContent = "Create link";
+      }
     }
 
-    // A link made earlier holds the earlier choices, so retire it when they change.
+    // A link holds the choices it was made with, so retire it when they change.
     function selectionChanged() {
-      updateShareCount();
       if (shareLink) {
         shareLink = null;
         document.getElementById("share-actions").hidden = true;
-        setShareStatus("Your selection changed. Create a new link to share it.");
+        setShareStatus("You changed what’s switched on, so that link was cleared from this screen. Create a new link to share your current choices. A link you already showed someone still opens the earlier summary.");
       }
+      updateShareCount();
     }
 
     function setShareStatus(text) {
@@ -711,7 +735,11 @@
         link.href = shareLink.url;
       });
       document.getElementById("share-actions").hidden = false;
-      setShareStatus("Link ready with " + shareLink.items + " items.");
+      setShareStatus("This link matches what’s switched on now: " + shareLink.items
+        + (shareLink.items === 1 ? " item" : " items") + ", made "
+        + shareLink.made.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+        + ". If you change anything above, you’ll need a new link.");
+      updateShareCount();
       openPass();
     }
 
