@@ -2,7 +2,7 @@
 
 **Skip the clipboard at a walk-in clinic or new doctor.** A patient-facing SMART on FHIR app that pulls your health record from your provider, lets you choose what to share, and turns it into a QR code the clinic can scan.
 
-**Live app:** https://meganmywu.github.io/smart-app/launch.html
+**Live app:** https://meganmywu.github.io/my-health-summary-app/launch.html
 
 Built by meganmywu for HL7 **Break the Code** (Fall 2026), starting from the course starter app [samoanGuy7/Smart-App](https://github.com/samoanGuy7/Smart-App). All patient data is synthetic.
 
@@ -14,11 +14,25 @@ Built by meganmywu for HL7 **Break the Code** (Fall 2026), starting from the cou
 - **One scan at the front desk.** Builds an International Patient Summary (IPS), encrypts it, and shares it as a SMART Health Link with a full-screen QR pass.
 - **Phone first**, with a calm lilac design and the Plus Jakarta Sans typeface.
 
+## 📸 Screenshots
+
+<p>
+  <img src="docs/screenshots/summary.png" alt="Summary for Robert James Miller: allergies card in rose with a high-risk sulfa allergy, then medications with on/off switches, and a bar reading 41 items selected, Create link" width="360">
+  &nbsp;
+  <img src="docs/screenshots/qr-pass.png" alt="Front-desk pass: Robert James Miller, born 12 Apr 1958, a large QR code, 'Show this to the front desk', with Copy link, Open link and Done buttons" width="300">
+</p>
+
+*Left: the patient chooses what to share. Right: the QR pass to show at the front desk.*
+
+<img src="docs/screenshots/clinic-view.png" alt="What the clinic sees in the SMART Health Link viewer: the International Patient Summary with tables for allergies, medications, active problems, immunizations and laboratory results" width="760">
+
+*What the clinic sees after scanning: the International Patient Summary in the SMART Health Link viewer, containing only the items the patient left on.*
+
 ## 🚀 Launch instructions (for reviewers)
 
 | Setting | Value |
 | --- | --- |
-| First URL to open | https://meganmywu.github.io/smart-app/launch.html |
+| First URL to open | https://meganmywu.github.io/my-health-summary-app/launch.html |
 | Sandbox | SMART Health IT R4 sandbox (`launch.smarthealthit.org`), synthetic patients |
 | Launch mode | Patient **standalone** launch (the app starts on its own, not from inside an EHR) |
 | Client ID | `my_web_app` (public client, no secret, nothing to enter) |
@@ -95,7 +109,7 @@ The app uses the [fhirclient.js](https://github.com/smart-on-fhir/client-js) lib
 | **FHIR server base URL (`iss`)** | Built by `sandboxIss()` in `launch.html`: `https://launch.smarthealthit.org/v/r4/sim/<launch options>/fhir`. The encoded options say "patient standalone launch", and, for the demo buttons, which sample patient to use. fhirclient reads `<iss>/.well-known/smart-configuration` to discover the authorization and token endpoints. |
 | **Client ID** | `my_web_app`. It identifies **which app** is asking. It's public and not a secret. A client secret would prove the app's identity (this public browser app has none, and uses PKCE instead), and an access token is the short-lived permission the server issues *after* approval. |
 | **Scopes** | `launch/patient`: pick a patient during sign-in. `openid fhirUser`: identify the signed-in user. `patient/Patient.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, `patient/Immunization.read`, `patient/Observation.read`: read each type, for that patient only. All read-only, because the app never changes the record. The server can grant fewer scopes than requested; the app checks the granted scopes in the token response and shows "This app wasn't given permission…" for any missing type. |
-| **Redirect URI** | `index.html`, which fhirclient expands to `https://meganmywu.github.io/smart-app/index.html`. The browser returns here with the authorization code. It must match the app's registered redirect URI, so an attacker can't have codes sent to their own site (the sandbox accepts any). |
+| **Redirect URI** | `index.html`, which fhirclient expands to `https://meganmywu.github.io/my-health-summary-app/index.html`. The browser returns here with the authorization code. It must match the app's registered redirect URI, so an attacker can't have codes sent to their own site (the sandbox accepts any). |
 | **Starting authorization** | `FHIR.oauth2.authorize({ clientId, scope, redirectUri, iss })` in `launch.html`, function `startSignIn`. It discovers the endpoints, creates a PKCE challenge (S256), and redirects the browser to the sandbox's authorization endpoint. |
 | **Completing authorization** | `FHIR.oauth2.ready()` at the top of `index.html`. It reads the `code` and `state` from the URL, checks the state, sends the code and PKCE verifier to the token endpoint, receives the access token and patient ID, and returns a `client`. |
 
@@ -179,6 +193,7 @@ The shared IPS carries the same distinction using FHIR `emptyReason` codes: `una
 | `styles.css` | Shared design for both pages. |
 | `health.html` | Static hosting check. |
 | `.nojekyll` | Serves files as-is on GitHub Pages. |
+| `docs/screenshots/` | Screenshots used in this README (synthetic patient). |
 | `launch/`, `prompts/` | From the starter app. Not used by this version. |
 
 **Run your own copy:** fork the repository, then in **Settings → Pages** choose **Deploy from a branch**, **main**, **/(root)**. No build step and no backend. Open `https://<your-username>.github.io/<repo>/launch.html`.
