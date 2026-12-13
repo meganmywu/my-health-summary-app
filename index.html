@@ -54,7 +54,8 @@
         <p class="small" id="share-status" role="status"></p>
         <div class="btn-row" id="share-actions" hidden>
           <button class="btn on-dark" id="show-pass" type="button"><i class="ti ti-qrcode" aria-hidden="true"></i>Show at front desk</button>
-          <button class="btn ghost-on-dark" id="copy-link" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy link</button>
+          <button class="btn ghost-on-dark copy-link" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy link</button>
+          <a class="btn ghost-on-dark open-link" target="_blank" rel="noopener"><i class="ti ti-external-link" aria-hidden="true"></i>Open link</a>
         </div>
       </section>
     </section>
@@ -81,7 +82,11 @@
       <div class="pass-hint">Show this to the front desk</div>
       <div class="small" id="pass-meta"></div>
     </div>
-    <button class="btn on-dark" id="close-pass" type="button">Done</button>
+    <div class="pass-actions">
+      <button class="btn secondary copy-link" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy link</button>
+      <a class="btn secondary open-link" target="_blank" rel="noopener"><i class="ti ti-external-link" aria-hidden="true"></i>Open link</a>
+      <button class="btn" id="close-pass" type="button">Done</button>
+    </div>
   </div>
 
   <script>
@@ -143,14 +148,16 @@
       if (event.key === "Escape" && !document.getElementById("pass").hidden) closePass();
     });
 
-    document.getElementById("copy-link").addEventListener("click", function () {
-      if (!shareLink) return;
-      var button = this;
-      navigator.clipboard.writeText(shareLink.url).then(function () {
-        button.lastChild.textContent = "Link copied";
-        setTimeout(function () { button.lastChild.textContent = "Copy link"; }, 2000);
-      }, function () {
-        window.prompt("Copy this link:", shareLink.url);
+    // "Copy link" appears on the share card and on the pass.
+    Array.prototype.forEach.call(document.querySelectorAll(".copy-link"), function (button) {
+      button.addEventListener("click", function () {
+        if (!shareLink) return;
+        navigator.clipboard.writeText(shareLink.url).then(function () {
+          button.lastChild.textContent = "Link copied";
+          setTimeout(function () { button.lastChild.textContent = "Copy link"; }, 2000);
+        }, function () {
+          window.prompt("Copy this link:", shareLink.url);
+        });
       });
     });
 
@@ -699,6 +706,10 @@
         made: new Date()
       };
 
+      // "Open link" shows what the clinic sees, in a new tab.
+      Array.prototype.forEach.call(document.querySelectorAll(".open-link"), function (link) {
+        link.href = shareLink.url;
+      });
       document.getElementById("share-actions").hidden = false;
       setShareStatus("Link ready with " + shareLink.items + " items.");
       openPass();
