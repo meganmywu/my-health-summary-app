@@ -7,14 +7,24 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; line-height: 1.45; padding: 0 1rem; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+    h3 { font-size: 0.95rem; margin: 0.6rem 0 0.2rem; }
     button, textarea { font: inherit; }
     textarea { width: 100%; min-height: 6rem; }
     .error { color: #8a1f1f; }
     .muted { color: #444; }
+    .notice { border-left: 4px solid #b26b00; background: #fff6e5; padding: 0.4rem 0.7rem; margin: 0.3rem 0; }
+    .items { list-style: none; padding-left: 0; margin: 0.2rem 0 0; }
+    .items li { margin: 0.25rem 0; }
+    .items label { display: flex; gap: 0.5rem; align-items: flex-start; }
+    .items input { margin-top: 0.3rem; }
+    .detail { color: #444; font-size: 0.9rem; }
+    .high-risk { color: #8a1f1f; font-weight: 600; }
+    .section-tools { font-size: 0.85rem; }
+    .section-tools button { font-size: 0.85rem; padding: 0.1rem 0.5rem; }
+    details { margin-top: 0.4rem; }
     #qr { display: none; margin-top: 0.75rem; }
   </style>
 </head>
@@ -23,7 +33,7 @@
     <h1>My summary</h1>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, lets you choose what to share, then makes a SMART Health Link you can show at a clinic.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -33,21 +43,14 @@
     <section id="record" hidden>
       <h2>Patient</h2>
       <p id="identity"></p>
+      <p class="muted">Tick the items you want to share. Current items are ticked for you. Past items are listed under “Past” and are not shared unless you tick them.</p>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <div id="sections"></div>
 
       <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+        <h2>Share with a clinic</h2>
+        <p id="share-count" class="muted"></p>
+        <p class="muted">Creates a SMART Health Link for only the items you ticked. The summary is encrypted, then hosted on the public SHL demo server so it can be scanned right away.</p>
         <p><button id="share" type="button">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
@@ -63,6 +66,21 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+
+    // One entry per IPS section. "label" is what the patient sees.
+    // "required" marks the three sections the IPS always includes.
+    var SECTIONS = [
+      { key: "allergies", type: "AllergyIntolerance", label: "Allergies", noun: "allergy", required: true,
+        ipsTitle: "Allergies and intolerances", loinc: "48765-2" },
+      { key: "medications", type: "MedicationRequest", label: "Medications", noun: "medication", required: true,
+        ipsTitle: "Medications", loinc: "10160-0" },
+      { key: "problems", type: "Condition", label: "Health conditions", noun: "health condition", required: true,
+        ipsTitle: "Problems", loinc: "11450-4" },
+      { key: "immunizations", type: "Immunization", label: "Immunizations", noun: "immunization", required: false,
+        ipsTitle: "Immunizations", loinc: "11369-6" },
+      { key: "results", type: "Observation", label: "Recent results", noun: "result", required: false,
+        ipsTitle: "Results", loinc: "30954-2" }
+    ];
 
     FHIR.oauth2.ready()
       .then(loadSummary)
@@ -83,37 +101,205 @@
       });
     });
 
+    // ---------- Loading ----------
+
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
       var id = client.patient.id;
-      return Promise.all([
-        client.patient.read(),
-        search(client, "Condition", id),
-        search(client, "AllergyIntolerance", id),
-        search(client, "MedicationRequest", id),
-        search(client, "Immunization", id),
-        search(client, "Observation", id)
-      ]).then(function (rows) {
-        summary = {
-          patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          results: rows[5]
-        };
+      var granted = grantedScopes(client);
+      return Promise.all([client.patient.read()].concat(SECTIONS.map(function (def) {
+        return loadSection(client, def, id, granted);
+      }))).then(function (rows) {
+        summary = { patient: rows[0], sections: {} };
+        SECTIONS.forEach(function (def, i) { summary.sections[def.key] = rows[i + 1]; });
         return summary;
       });
     }
 
-    function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
+    // The scopes the server actually granted can be fewer than the app asked for.
+    function grantedScopes(client) {
+      var text = (client.state.tokenResponse && client.state.tokenResponse.scope) || "";
+      return text.split(/\s+/).filter(Boolean);
     }
+
+    function hasReadScope(granted, type) {
+      return granted.some(function (scope) {
+        return scope === "patient/*.read" || scope === "patient/*.rs"
+          || scope.indexOf("patient/" + type + ".") === 0;
+      });
+    }
+
+    // Every section ends in one of three states, so the screen never turns
+    // "could not load" into "you have none":
+    //   ok          – the request worked (items may still be empty)
+    //   not-granted – the server did not grant permission to read it
+    //   error       – the request failed
+    function loadSection(client, def, patientId, granted) {
+      if (granted.length && !hasReadScope(granted, def.type)) {
+        return Promise.resolve({ status: "not-granted", items: [] });
+      }
+      var query = def.type + "?patient=" + encodeURIComponent(patientId);
+      // Results: newest first, so the latest reading of each test is kept.
+      query += def.type === "Observation" ? "&_sort=-date&_count=200" : "&_count=100";
+      return client.request(query, { pageLimit: def.type === "Observation" ? 1 : 5, flat: true })
+        .then(function (resources) {
+          resources = (resources || []).filter(function (r) { return r && r.resourceType === def.type; });
+          return { status: "ok", items: buildItems(def.key, resources) };
+        })
+        .catch(function (error) {
+          return { status: "error", items: [], message: (error && error.message) || String(error) };
+        });
+    }
+
+    // ---------- Sorting records into current and past ----------
+
+    function buildItems(key, resources) {
+      var builders = {
+        allergies: allergyItem,
+        medications: medicationItem,
+        problems: conditionItem,
+        immunizations: immunizationItem
+      };
+      if (key === "results") return resultItems(resources);
+      return resources
+        .map(builders[key])
+        .filter(Boolean)
+        .sort(function (a, b) { return (b.sortDate || "").localeCompare(a.sortDate || ""); });
+    }
+
+    function allergyItem(r) {
+      var verification = statusCode(r.verificationStatus);
+      if (verification === "entered-in-error") return null;
+      var clinical = statusCode(r.clinicalStatus);
+      var refuted = verification === "refuted";
+      var past = refuted || clinical === "inactive" || clinical === "resolved";
+      var details = [];
+      if (r.category && r.category.length) details.push(r.category.join(", "));
+      var reactions = (r.reaction || []).map(function (reaction) {
+        var what = (reaction.manifestation || []).map(codeText).filter(Boolean).join(", ");
+        return what + (reaction.severity ? " (" + reaction.severity + ")" : "");
+      }).filter(Boolean);
+      details.push(reactions.length ? "reaction: " + reactions.join("; ") : "reaction not recorded");
+      if (refuted) details.push("marked as not an allergy");
+      else if (past) details.push("no longer active");
+      return {
+        resource: r,
+        group: past ? "past" : "current",
+        checked: !past,
+        title: codeText(r.code) || "Unnamed allergy",
+        detail: details.join(" · "),
+        flag: r.criticality === "high" ? "High risk" : "",
+        sortDate: r.recordedDate || r.onsetDateTime || ""
+      };
+    }
+
+    function medicationItem(r) {
+      if (r.status === "entered-in-error") return null;
+      var current = r.status === "active" || r.status === "on-hold";
+      var date = shortDate(r.authoredOn);
+      var detail = current
+        ? (r.status === "on-hold" ? "on hold" : "current") + (date ? " · prescribed " + date : "")
+        : (r.status || "status not recorded") + (date ? " · prescribed " + date : "");
+      var dose = r.dosageInstruction && r.dosageInstruction[0] && r.dosageInstruction[0].text;
+      if (dose) detail += " · " + dose;
+      return {
+        resource: r,
+        group: current ? "current" : "past",
+        checked: current,
+        title: medicationName(r),
+        detail: detail,
+        sortDate: r.authoredOn || ""
+      };
+    }
+
+    function conditionItem(r) {
+      var verification = statusCode(r.verificationStatus);
+      if (verification === "entered-in-error" || verification === "refuted") return null;
+      var clinical = statusCode(r.clinicalStatus);
+      var current = ["active", "recurrence", "relapse"].indexOf(clinical) !== -1
+        || (!clinical && !r.abatementDateTime);
+      var since = shortDate(r.onsetDateTime);
+      var ended = shortDate(r.abatementDateTime);
+      var detail = current
+        ? (since ? "since " + since : "start date not recorded")
+        : (clinical || "resolved") + (ended ? " " + ended : "");
+      return {
+        resource: r,
+        group: current ? "current" : "past",
+        checked: current,
+        title: codeText(r.code) || "Unnamed condition",
+        detail: detail,
+        sortDate: r.onsetDateTime || r.recordedDate || ""
+      };
+    }
+
+    function immunizationItem(r) {
+      if (r.status === "entered-in-error" || r.status === "not-done") return null;
+      var date = shortDate(r.occurrenceDateTime);
+      return {
+        resource: r,
+        group: "current",
+        checked: true,
+        title: codeText(r.vaccineCode) || "Unnamed vaccine",
+        detail: date ? "given " + date : "date not recorded",
+        sortDate: r.occurrenceDateTime || ""
+      };
+    }
+
+    // Keep only the most recent reading of each test (the list is already
+    // newest first). Vital signs and lab results are ticked; other kinds,
+    // such as social-needs surveys, are listed under "Past and other" unticked.
+    function resultItems(resources) {
+      var seen = {};
+      var items = [];
+      resources.forEach(function (r) {
+        if (r.status === "entered-in-error" || r.status === "cancelled") return;
+        var name = codeText(r.code) || "Result";
+        if (seen[name]) return;
+        seen[name] = true;
+        var value = observationValue(r);
+        var date = shortDate(r.effectiveDateTime || r.issued);
+        var category = ((r.category || []).map(statusCode)[0]) || "";
+        var routine = category === "vital-signs" || category === "laboratory";
+        items.push({
+          resource: r,
+          group: routine ? "current" : "past",
+          checked: routine,
+          title: name + (value ? ": " + value : ""),
+          detail: (date ? "measured " + date : "date not recorded") + (value ? "" : " · no value recorded"),
+          sortDate: r.effectiveDateTime || ""
+        });
+      });
+      return items;
+    }
+
+    function observationValue(r) {
+      if (r.valueQuantity && r.valueQuantity.value != null) return quantityText(r.valueQuantity);
+      if (r.valueCodeableConcept) return codeText(r.valueCodeableConcept);
+      if (r.valueString) return r.valueString;
+      if (typeof r.valueBoolean === "boolean") return r.valueBoolean ? "yes" : "no";
+      // Blood pressure keeps its two numbers in components.
+      if (r.component && r.component.length) {
+        var systolic = componentValue(r, "8480-6");
+        var diastolic = componentValue(r, "8462-4");
+        if (systolic && diastolic) return roundNumber(systolic.value) + "/" + roundNumber(diastolic.value) + " " + (systolic.unit || "mmHg");
+        return r.component.map(function (c) {
+          var v = c.valueQuantity ? quantityText(c.valueQuantity) : codeText(c.valueCodeableConcept);
+          return v ? codeText(c.code) + " " + v : "";
+        }).filter(Boolean).slice(0, 3).join(", ");
+      }
+      return "";
+    }
+
+    function componentValue(r, loincCode) {
+      var match = (r.component || []).filter(function (c) {
+        return (c.code && c.code.coding || []).some(function (coding) { return coding.code === loincCode; });
+      })[0];
+      return match && match.valueQuantity;
+    }
+
+    // ---------- Showing the record ----------
 
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
@@ -125,28 +311,148 @@
         patient.birthDate || "birth date not recorded",
         formatAge(patient.birthDate)
       ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+
+      var holder = document.getElementById("sections");
+      holder.textContent = "";
+      SECTIONS.forEach(function (def) {
+        holder.appendChild(renderSection(def, data.sections[def.key]));
+      });
+      updateShareCount();
     }
 
-    function fillList(id, items, label) {
-      var list = document.getElementById(id);
-      list.textContent = "";
-      if (!items.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "None recorded";
-        list.appendChild(empty);
-        return;
+    function renderSection(def, state) {
+      var wrap = document.createElement("section");
+      var heading = document.createElement("h2");
+      heading.textContent = def.label;
+      wrap.appendChild(heading);
+
+      // Missing data is never shown as "none".
+      if (state.status === "not-granted") {
+        wrap.appendChild(notice("This app was not given permission to read your " + def.label.toLowerCase() + ". That does not mean you have none. Tell the clinic about any you know of."));
+        return wrap;
       }
+      if (state.status === "error") {
+        wrap.appendChild(notice("We couldn’t retrieve your " + def.label.toLowerCase() + " right now. That does not mean you have none. Tell the clinic about any you know of."));
+        return wrap;
+      }
+      if (!state.items.length) {
+        wrap.appendChild(notice("No " + def.noun + " records were found in your health record. This does not confirm you have none. Tell the clinic about any you know of."));
+        return wrap;
+      }
+
+      var current = state.items.filter(function (item) { return item.group === "current"; });
+      var past = state.items.filter(function (item) { return item.group === "past"; });
+
+      var tools = document.createElement("p");
+      tools.className = "section-tools";
+      tools.appendChild(toolButton("Tick all", function () { setAll(state, true); }));
+      tools.appendChild(document.createTextNode(" "));
+      tools.appendChild(toolButton("Untick all", function () { setAll(state, false); }));
+      wrap.appendChild(tools);
+
+      if (current.length) {
+        wrap.appendChild(itemList(current));
+      } else {
+        var none = document.createElement("p");
+        none.className = "muted";
+        none.textContent = "No current " + def.noun + " records were found. Earlier ones are listed below.";
+        wrap.appendChild(none);
+      }
+
+      if (past.length) {
+        var details = document.createElement("details");
+        var label = document.createElement("summary");
+        label.textContent = (def.key === "results" ? "Other results" : "Past") + " (" + past.length + ")";
+        details.appendChild(label);
+        details.appendChild(itemList(past));
+        wrap.appendChild(details);
+      }
+      return wrap;
+    }
+
+    function itemList(items) {
+      var list = document.createElement("ul");
+      list.className = "items";
       items.forEach(function (item) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        var label = document.createElement("label");
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = item.checked;
+        box.addEventListener("change", function () {
+          item.checked = box.checked;
+          selectionChanged();
+        });
+        item.box = box;
+        var text = document.createElement("span");
+        var title = document.createElement("span");
+        title.textContent = item.title;
+        text.appendChild(title);
+        if (item.flag) {
+          var flag = document.createElement("span");
+          flag.className = "high-risk";
+          flag.textContent = " · " + item.flag;
+          text.appendChild(flag);
+        }
+        if (item.detail) {
+          var detail = document.createElement("div");
+          detail.className = "detail";
+          detail.textContent = item.detail;
+          text.appendChild(detail);
+        }
+        label.appendChild(box);
+        label.appendChild(text);
+        li.appendChild(label);
         list.appendChild(li);
       });
+      return list;
     }
+
+    function toolButton(text, onClick) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function setAll(state, value) {
+      state.items.forEach(function (item) {
+        item.checked = value;
+        if (item.box) item.box.checked = value;
+      });
+      selectionChanged();
+    }
+
+    function notice(text) {
+      var p = document.createElement("p");
+      p.className = "notice";
+      p.textContent = text;
+      return p;
+    }
+
+    function selectedItems(state) {
+      return state.items.filter(function (item) { return item.checked; });
+    }
+
+    function updateShareCount() {
+      var total = 0;
+      SECTIONS.forEach(function (def) { total += selectedItems(summary.sections[def.key]).length; });
+      document.getElementById("share-count").textContent = "You have ticked " + total + " item" + (total === 1 ? "" : "s") + " to share.";
+    }
+
+    // A link made earlier holds the earlier choices, so hide it when they change.
+    function selectionChanged() {
+      updateShareCount();
+      var qr = document.getElementById("qr");
+      if (qr.style.display === "block") {
+        qr.style.display = "none";
+        document.getElementById("share-link").hidden = true;
+        document.getElementById("share-status").textContent = "Your choices changed. Create a new link to share them.";
+      }
+    }
+
+    // ---------- SMART Health Link ----------
 
     // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
     // then put that short manifest URL in the link. Spec:
@@ -207,31 +513,43 @@
       });
     }
 
+    // Builds the IPS document from the ticked items only. A section with no
+    // entries says why, using the FHIR list-empty-reason codes, so a receiving
+    // clinician can tell "patient chose not to share" from "nothing found".
     function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
+      var patientEntry = entry(data.patient);
+      var entries = [patientEntry];
+      var sections = [];
+
+      SECTIONS.forEach(function (def) {
+        var state = data.sections[def.key];
+        var chosen = selectedItems(state).map(function (item) { return entry(item.resource); });
+        entries = entries.concat(chosen);
+        var emptyReason = null;
+        if (!chosen.length) {
+          if (state.status !== "ok") {
+            emptyReason = reason("unavailable", "Could not be retrieved from the patient's record. This does not mean there are none.");
+          } else if (!state.items.length) {
+            emptyReason = reason("unavailable", "No records were found in the patient's record. This does not confirm there are none.");
+          } else {
+            emptyReason = reason("withheld", "The patient chose not to share this section.");
+          }
+        }
+        // The three required IPS sections are always present, even when empty.
+        if (chosen.length || def.required) {
+          sections.push(section(def.ipsTitle, def.loinc, chosen, emptyReason));
+        }
+      });
 
       var composition = {
         resourceType: "Composition",
         status: "final",
         type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
+        subject: { reference: patientEntry.fullUrl },
         date: new Date().toISOString(),
         title: "International Patient Summary",
         author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
+        section: sections
       };
       entries.unshift(entry(composition));
 
@@ -248,19 +566,28 @@
       return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
     }
 
-    function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
+    function section(title, code, entries, emptyReason) {
+      var result = { title: title, code: loinc(code, title) };
       if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
+        result.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else if (emptyReason) {
+        result.emptyReason = emptyReason;
       }
-      return section;
+      return result;
+    }
+
+    function reason(code, text) {
+      return {
+        coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: code }],
+        text: text
+      };
     }
 
     function loinc(code, display) {
       return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
     }
+
+    // ---------- Small helpers ----------
 
     function codeText(codeable) {
       if (!codeable) return "";
@@ -269,20 +596,34 @@
       return (coding && (coding.display || coding.code)) || "";
     }
 
+    // The code (e.g. "active") from a status CodeableConcept, lower-cased.
+    function statusCode(codeable) {
+      if (!codeable) return "";
+      var coding = (codeable.coding || [])[0];
+      return String((coding && coding.code) || codeable.text || "").toLowerCase();
+    }
+
     function medicationName(resource) {
       return codeText(resource.medicationCodeableConcept)
         || (resource.medicationReference && resource.medicationReference.display)
-        || "Medication";
+        || "Medication (name not recorded)";
     }
 
-    function resultLine(resource) {
-      var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
-      }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+    function quantityText(q) {
+      var unit = q.unit || q.code || "";
+      if (unit === "{score}") unit = "";
+      if (unit === "Cel") unit = "°C";
+      return (roundNumber(q.value) + " " + unit).trim();
+    }
+
+    function roundNumber(value) {
+      var n = Number(value);
+      if (!isFinite(n)) return String(value);
+      return String(Math.round(n * 10) / 10);
+    }
+
+    function shortDate(value) {
+      return value ? String(value).slice(0, 10) : "";
     }
 
     function formatName(patient) {
