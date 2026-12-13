@@ -787,8 +787,10 @@
       SECTIONS.forEach(function (def) {
         var state = data.sections[def.key];
         var chosen = [];
+        var lines = [];   // readable narrative: one line per shared row
         selectedItems(state).forEach(function (item) {
           item.resources.forEach(function (resource) { chosen.push(entry(resource)); });
+          lines.push(item.title + (item.flag ? " (" + item.flag + ")" : "") + (item.detail ? ": " + item.detail : ""));
         });
         entries = entries.concat(chosen);
         var emptyReason = null;
@@ -803,7 +805,7 @@
         }
         // The three required IPS sections are always present, even when empty.
         if (chosen.length || def.required) {
-          sections.push(section(def.ipsTitle, def.loinc, chosen, emptyReason));
+          sections.push(section(def.ipsTitle, def.loinc, chosen, emptyReason, lines));
         }
       });
 
@@ -832,14 +834,27 @@
       return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
     }
 
-    function section(title, code, entries, emptyReason) {
+    // Each section also carries a human-readable narrative (section.text), which
+    // the IPS expects and viewers show under "Show narrative". Empty sections
+    // spell out why they are empty.
+    function section(title, code, entries, emptyReason, lines) {
       var result = { title: title, code: loinc(code, title) };
+      var body;
       if (entries.length) {
         result.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+        body = "<ul>" + (lines || []).map(function (line) { return "<li>" + escapeHtml(line) + "</li>"; }).join("") + "</ul>";
       } else if (emptyReason) {
         result.emptyReason = emptyReason;
+        body = "<p>" + escapeHtml(emptyReason.text) + "</p>";
+      }
+      if (body) {
+        result.text = { status: "generated", div: '<div xmlns="http://www.w3.org/1999/xhtml">' + body + "</div>" };
       }
       return result;
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function reason(code, text) {

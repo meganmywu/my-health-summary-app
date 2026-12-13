@@ -113,7 +113,7 @@ The app uses the [fhirclient.js](https://github.com/smart-on-fhir/client-js) lib
 | Request failed | "Your allergies couldn't be loaded right now. That doesn't mean you have none…" |
 | Request worked, no records | "No allergy records were found in your health record. This doesn't confirm you have none…" |
 
-The shared IPS carries the same distinction using FHIR `emptyReason` codes: `unavailable` ("no records were found… does not confirm there are none") versus `withheld` ("the patient chose not to share this section"). The viewer shows such sections as empty, and the reason travels with the data for the receiving system.
+The shared IPS carries the same distinction using FHIR `emptyReason` codes: `unavailable` ("no records were found… does not confirm there are none") versus `withheld` ("the patient chose not to share this section"). Every section also carries a plain-language narrative (`section.text`), so in the viewer **Show narrative** on an empty section reads, for example, "No records were found in the patient's record. This does not confirm there are none."
 
 **Limitations of what's displayed:**
 
