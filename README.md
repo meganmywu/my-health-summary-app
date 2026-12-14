@@ -135,7 +135,7 @@ The shared IPS carries the same distinction using FHIR `emptyReason` codes: `una
 **Limitations of what's displayed:**
 
 - Results show only the latest reading of each test, from the newest 200 observations.
-- The sandbox's results carry no normal ranges or high/low flags, so the app doesn't label results as normal or abnormal.
+- The sandbox's results almost never include normal ranges or high/low flags, and the app doesn't read them, so it never labels results as normal or abnormal.
 - Medication "current" relies on the prescription's `status`; it can't confirm the patient is actually taking it.
 - Shortened test names are for display only and could occasionally drop useful detail.
 
