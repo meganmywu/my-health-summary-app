@@ -958,9 +958,12 @@
     }
 
     function showError(error) {
+      var message = (error && error.message) || String(error);
       document.getElementById("error").hidden = false;
-      document.getElementById("error-text").textContent =
-        "Sign-in didn’t finish: " + ((error && error.message) || String(error));
+      // The sandbox is shared, so a sample patient can be deleted (404 / 410).
+      document.getElementById("error-text").textContent = /\b(404|410)\b/.test(message)
+        ? "That patient is no longer on the test server. Sign in again and choose another patient."
+        : "Sign-in didn’t finish: " + message;
     }
   </script>
 </body>

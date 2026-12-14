@@ -16,7 +16,7 @@ Built by meganmywu for HL7 **Break the Code** (Fall 2026), starting from the cou
 
 ## 📸 Screenshots
 
-Taken on an iPhone with the synthetic sandbox patient Robert James Miller.
+Taken on an iPhone with a synthetic sandbox patient.
 
 <table>
   <tr>
@@ -44,7 +44,7 @@ Taken on an iPhone with the synthetic sandbox patient Robert James Miller.
 **Steps**
 
 1. Open the first URL above. You'll see **Sign in** with two steps.
-2. Fastest route: in the **Demo only** box, click **Robert James Miller**. This skips the sandbox's patient-picker page.
+2. Fastest route: in the **Demo only** box, click **Reyna Ziemann**. This skips the sandbox's patient-picker page.
    - Or, to see the full flow, click **Continue to sign-in**, choose any patient from the sandbox's **Patient Login** list (any password works), and click **Login**.
 3. On the sandbox's **Authorize App Launch** screen, review the permissions and click **Approve**.
 4. You return to the app. **A successful launch shows** a profile card with the patient's name and birth date, then cards for Allergies, Medications, Health conditions, Immunizations and Recent results, each with switches, and a bar at the bottom reading "N items selected · Create link".
